@@ -29,26 +29,29 @@ function Arborsculpt (options) {
   function readFile () {
     fs.open(resolvedFP, 'r', function (err, fd) {
       if (err) return emitter.emit(err)
-      fs.readFile(fd, function (err, file) {
-        if (err) return emitter.emit(err)
-        const result = new Parse(file)
-        if (result.err) return emitter.emit(err)
+      fs.readFile(fd, function (readErr, file) {
+        fs.close(fd, function (closeErr) {
+          if (readErr) return emitter.emit(readErr)
+          if (closeErr) return emitter.emit(closeErr)
+          const result = new Parse(file)
+          if (result.err) return emitter.emit(result.err)
 
-        let levels
-        if (result.value.level) {
-          levels = new Array(opts.loggers.length)
-          levels.fill(result.value.level)
-        } else if (result.value.levels) {
-          levels = result.value.levels
-        } else {
-          return emitter.emit(new Error('cannot find level configuration in file'))
-        }
+          let levels
+          if (result.value.level) {
+            levels = new Array(opts.loggers.length)
+            levels.fill(result.value.level)
+          } else if (result.value.levels) {
+            levels = result.value.levels
+          } else {
+            return emitter.emit(new Error('cannot find level configuration in file'))
+          }
 
-        try {
-          changeLevels(opts.loggers, levels)
-        } catch (e) {
-          emitter.emit(e)
-        }
+          try {
+            changeLevels(opts.loggers, levels)
+          } catch (e) {
+            emitter.emit(e)
+          }
+        })
       })
     })
   }

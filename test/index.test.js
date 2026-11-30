@@ -143,3 +143,30 @@ test('changes child levels because that is what pino does', async (t) => {
 
   await plan
 })
+
+test('closes the file descriptor after reading the level configuration', async () => {
+  const fp = '/tmp/arbor.' + uuid()
+  fs.writeFileSync(fp, JSON.stringify({ level: 'debug' }))
+
+  let resolveClosed
+  const closed = new Promise((resolve) => { resolveClosed = resolve })
+  const fsStub = Object.create(fs)
+  fsStub.close = function (fd, cb) {
+    resolveClosed(fd)
+    fs.close(fd, cb)
+  }
+
+  const proxiedArbor = proxyquire('../', { 'node:fs': fsStub })
+  proxiedArbor({
+    path: fp,
+    loggers: [pino()],
+    interval: 10
+  })
+
+  const timeout = new Promise((resolve, reject) => {
+    setTimeout(() => reject(new Error('file descriptor was not closed')), 500)
+  })
+  const fd = await Promise.race([closed, timeout])
+  assert.equal(typeof fd, 'number')
+  fs.unlink(fp, () => {})
+})
